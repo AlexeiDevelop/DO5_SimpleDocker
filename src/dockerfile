@@ -1,0 +1,29 @@
+# Перейдем на Ubuntu
+FROM ubuntu:24.04
+
+# Устанавливаем необходимые пакеты для сервера - добавим curl и nginx; создаем юзера
+RUN apt-get update && apt-get install -y \
+    libfcgi-dev \
+    gcc \
+    spawn-fcgi \
+    curl \
+    nginx \
+    && rm -rf /var/lib/apt/lists/*; \
+    useradd -r -s /usr/sbin/nologin -m -d /app appuser \
+    && mkdir -p /app \
+    && chown -R appuser:appuser /var/log/nginx /var/lib/nginx /run \
+    && chown -R appuser:appuser /app
+
+# Рабочая директория
+WORKDIR /app
+
+COPY server/nginx.conf /etc/nginx/nginx.conf
+
+COPY server/server.c .
+RUN gcc server.c -o server.fcgi -lfcgi
+
+USER appuser
+
+CMD ["sh", "-c", "spawn-fcgi -p 8080 server.fcgi && nginx -g \"daemon off;\""]
+    
+# CMD ["/entrypoint.sh"]
